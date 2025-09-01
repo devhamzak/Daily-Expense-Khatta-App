@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Daily Expense Calculator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+  <style>
+    body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#f0f9ff 0%,#e0e7ff 100%);min-height:100vh;margin:0;padding:0}
+    .container{max-width:1024px;margin:0 auto;padding:24px}
+    .card{background:#fff;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.1);padding:24px}
+    .btn{padding:12px 16px;border-radius:8px;font-weight:500;transition:all .2s;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+    .btn-primary{background:#3b82f6;color:#fff}.btn-primary:hover{background:#2563eb}
+    .btn-secondary{background:#e5e7eb;color:#374151}.btn-secondary:hover{background:#d1d5db}
+    .btn-green{background:#10b981;color:#fff}.btn-green:hover{background:#059669}
+    .btn-red{background:#ef4444;color:#fff}.btn-red:hover{background:#dc2626}
+    .btn-orange{background:#f97316;color:#fff}.btn-orange:hover{background:#ea580c}
+    .btn-gray{background:#4b5563;color:#fff}.btn-gray:hover{background:#374151}
+    .input{padding:12px;border:1px solid #d1d5db;border-radius:8px;width:100%;transition:all .2s}
+    .input:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+    .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .calc-display{background:#000;color:#fff;padding:16px;border-radius:8px;text-align:right;font-size:24px;font-family:monospace;margin-bottom:16px}
+    .expense-item{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e5e7eb;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+    .category-tag{padding:4px 8px;background:#dbeafe;color:#1e40af;font-size:12px;border-radius:16px}
+    .progress-bar{width:100%;background:#e5e7eb;border-radius:16px;height:12px;overflow:hidden}
+    .progress-fill{height:100%;transition:width .5s ease;border-radius:16px}
+    .hidden{display:none}
+    .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+    .grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+    .stat-card{padding:24px;border-radius:8px;text-align:center}
+    /* NEW: modal class so .hidden can hide it properly */
+    .modal{
+      position:fixed;
+      top:0;left:0;right:0;bottom:0;
+      background:rgba(0,0,0,.5);
+      z-index:1000;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1 style="font-size:32px;font-weight:bold;color:#1f2937;margin-bottom:24px;text-align:center;">Daily Expense Calculator</h1>
+
+      <!-- Navigation -->
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:24px;">
+        <button id="calcTab" class="btn btn-primary">📱 Calculator</button>
+        <button id="expenseTab" class="btn btn-secondary">➕ Track Expenses</button>
+        <button id="summaryTab" class="btn btn-secondary">📊 Summary</button>
+      </div>
+
+      <!-- Calculator View -->
+      <div id="calculatorView">
+        <h2 style="font-size:20px;font-weight:600;margin-bottom:16px;text-align:center;">Basic Calculator</h2>
+        <div style="max-width:384px;margin:0 auto;background:#1f2937;padding:16px;border-radius:8px;">
+          <div id="calcDisplay" class="calc-display">0</div>
+          <div class="calc-grid">
+            <button onclick="clearCalc()" class="btn btn-red" style="grid-column:span 2;">Clear</button>
+            <button onclick="performCalcOperation('÷')" class="btn btn-orange">÷</button>
+            <button onclick="performCalcOperation('%')" class="btn btn-orange">%</button>
+
+            <button onclick="inputCalcNumber(7)" class="btn btn-gray">7</button>
+            <button onclick="inputCalcNumber(8)" class="btn btn-gray">8</button>
+            <button onclick="inputCalcNumber(9)" class="btn btn-gray">9</button>
+            <button onclick="performCalcOperation('×')" class="btn btn-orange">×</button>
+
+            <button onclick="inputCalcNumber(4)" class="btn btn-gray">4</button>
+            <button onclick="inputCalcNumber(5)" class="btn btn-gray">5</button>
+            <button onclick="inputCalcNumber(6)" class="btn btn-gray">6</button>
+            <button onclick="performCalcOperation('-')" class="btn btn-orange">-</button>
+
+            <button onclick="inputCalcNumber(1)" class="btn btn-gray">1</button>
+            <button onclick="inputCalcNumber(2)" class="btn btn-gray">2</button>
+            <button onclick="inputCalcNumber(3)" class="btn btn-gray">3</button>
+            <button onclick="performCalcOperation('+')" class="btn btn-orange">+</button>
+
+            <button onclick="inputCalcNumber(0)" class="btn btn-gray" style="grid-column:span 2;">0</button>
+            <button onclick="inputCalcDecimal()" class="btn btn-gray">.</button>
+            <button onclick="calculateResult()" class="btn btn-green">=</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expense Tracking View -->
+      <div id="expenseView" class="hidden">
+        <!-- Date Selection -->
+        <div style="background:#fef3c7;padding:16px;border-radius:8px;margin-bottom:24px;">
+          <h3 style="font-size:18px;font-weight:600;margin-bottom:12px;">📅 Select Date</h3>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <input type="date" id="dateSelector" class="input" style="max-width:200px;">
+            <div style="display:flex;gap:8px;">
+              <button onclick="setToday()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">📅 Today</button>
+              <button onclick="setYesterday()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">⬅️ Yesterday</button>
+              <button onclick="goToPreviousDay()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">⬅️ Previous Day</button>
+              <button onclick="goToNextDay()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">➡️ Next Day</button>
+              <button onclick="showDateHistory()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">📋 History</button>
+            </div>
+          </div>
+          <div id="dateInfo" style="margin-top:8px;font-size:14px;color:#92400e;"></div>
+          <div style="margin-top:8px;font-size:12px;color:#6b7280;">💡 Tip: Select any previous date to add expenses you forgot to log, or plan future expenses</div>
+        </div>
+
+        <!-- Date History Modal (FIXED) -->
+        <div id="dateHistoryModal" class="modal hidden">
+          <div style="background:#fff;padding:24px;border-radius:12px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+              <h3 style="font-size:20px;font-weight:600;">📊 Expense History</h3>
+              <button onclick="closeDateHistory()" style="background:none;border:none;font-size:24px;cursor:pointer;">×</button>
+            </div>
+            <div id="historyList"></div>
+            <div style="margin-top:16px;text-align:center;">
+              <button onclick="exportAllData()" class="btn btn-green" style="margin-right:8px;">📊 Export All CSV</button>
+              <button onclick="closeDateHistory()" class="btn btn-secondary">Close</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Budget Setting -->
+        <div style="background:#f0f9ff;padding:16px;border-radius:8px;margin-bottom:24px;">
+          <h3 style="font-size:18px;font-weight:600;margin-bottom:8px;">💰 Daily Budget</h3>
+          <input type="number" id="budgetInput" placeholder="Enter your daily budget" class="input">
+        </div>
+
+        <!-- Add Expense -->
+        <div style="background:#f0fdf4;padding:16px;border-radius:8px;margin-bottom:24px;">
+          <h3 style="font-size:18px;font-weight:600;margin-bottom:8px;">➕ Add New Expense</h3>
+          <div id="addExpenseNote" style="margin-bottom:12px;padding:8px;background:#e0f2fe;border-radius:6px;font-size:14px;color:#0369a1;">
+            📝 Adding expense for: <span id="addExpenseDate" style="font-weight:600;"></span>
+          </div>
+          <div class="grid-4">
+            <input type="text" id="expenseDesc" placeholder="Description" class="input">
+            <input type="number" id="expenseAmount" placeholder="Amount" step="0.01" class="input">
+            <select id="expenseCategory" class="input">
+              <option value="Food">Food</option>
+              <option value="Transportation">Transportation</option>
+              <option value="Entertainment">Entertainment</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Bills">Bills</option>
+              <option value="Healthcare">Healthcare</option>
+              <option value="Other">Other</option>
+            </select>
+            <button onclick="addExpense()" class="btn btn-green">➕ Add to <span id="addButtonDate"></span></button>
+          </div>
+          <div style="margin-top:8px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#374151;">
+              <input type="checkbox" id="customTimeCheck" onchange="toggleCustomTime()"> Set custom time for this expense
+            </label>
+            <div id="customTimeSection" class="hidden" style="margin-top:8px;">
+              <input type="time" id="customTime" class="input" style="max-width:150px;" value="">
+            </div>
+          </div>
+        </div>
+
+        <!-- Budget Progress -->
+        <div id="budgetProgress" class="hidden" style="background:#f9fafb;padding:16px;border-radius:8px;margin-bottom:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-weight:500;">Budget Progress</span>
+            <span id="budgetText" style="font-size:14px;color:#6b7280;"></span>
+          </div>
+          <div class="progress-bar">
+            <div id="progressFill" class="progress-fill" style="background:#10b981;width:0%;"></div>
+          </div>
+          <div style="margin-top:8px;font-size:14px;">
+            <span id="remainingText"></span>
+          </div>
+        </div>
+
+        <!-- Expense List -->
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="font-size:18px;font-weight:600;">Today's Expenses</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button onclick="exportToCSV()" class="btn btn-green" style="padding:8px 12px;font-size:14px;">📊 Export CSV</button>
+              <button onclick="copyForSheets()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">📋 Copy for Sheets</button>
+              <button onclick="exportData()" class="btn btn-secondary" style="padding:8px 12px;font-size:14px;">💾 JSON</button>
+              <button class="btn btn-red" style="padding:8px 12px;font-size:14px;"
+                onclick="if(confirm('Clear all expenses for today?')){ clearDailyData(); updateExpenseView(); updateSummaryView(); }">🗑️ Clear All</button>
+            </div>
+          </div>
+          <div id="expenseList">
+            <p style="color:#6b7280;text-align:center;padding:32px 0;">No expenses added yet</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary View -->
+      <div id="summaryView" class="hidden">
+        <div class="grid-3" style="margin-bottom:24px;">
+          <div class="stat-card" style="background:#f0f9ff;">
+            <div style="font-size:32px;margin-bottom:8px;">📈</div>
+            <h3 style="font-weight:600;color:#1f2937;">Total Spent</h3>
+            <p id="totalSpent" style="font-size:24px;font-weight:bold;color:#3b82f6;">$0.00</p>
+          </div>
+          <div class="stat-card" style="background:#f0fdf4;">
+            <div style="font-size:32px;margin-bottom:8px;">📅</div>
+            <h3 style="font-weight:600;color:#1f2937;">Transactions</h3>
+            <p id="transactionCount" style="font-size:24px;font-weight:bold;color:#10b981;">0</p>
+          </div>
+          <div class="stat-card" style="background:#faf5ff;">
+            <div style="font-size:32px;margin-bottom:8px;">📊</div>
+            <h3 style="font-weight:600;color:#1f2937;">Average</h3>
+            <p id="averageSpent" style="font-size:24px;font-weight:bold;color:#8b5cf6;">$0.00</p>
+          </div>
+        </div>
+
+        <div style="background:#f9fafb;padding:24px;border-radius:8px;">
+          <h3 style="font-size:18px;font-weight:600;margin-bottom:16px;">Spending by Category</h3>
+          <div id="categoryBreakdown">
+            <p style="color:#6b7280;text-align:center;">No expenses to show</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global state
+    let expenses = [];
+    let budget = '';
+    let currentView = 'calculator';
+    let selectedDate = new Date().toISOString().split('T')[0];
+
+    // Calculator state
+    let calcDisplay = '0', previousValue = null, operation = null, waitingForNewValue = false;
+
+    // Storage utils
+    function getStorageKey(date,type){return `dailyExpenses_${date}_${type}`;}
+    function saveToStorage(){
+      try{
+        localStorage.setItem(getStorageKey(selectedDate,'expenses'), JSON.stringify(expenses));
+        localStorage.setItem(getStorageKey(selectedDate,'budget'), budget);
+      }catch(e){console.log('Storage not available')}
+    }
+    function loadFromStorage(){
+      try{
+        const savedExpenses = localStorage.getItem(getStorageKey(selectedDate,'expenses'));
+        const savedBudget = localStorage.getItem(getStorageKey(selectedDate,'budget'));
+        expenses = savedExpenses ? JSON.parse(savedExpenses) : [];
+        expenses.forEach(exp=>{ exp.timestamp = new Date(exp.timestamp); });
+        budget = savedBudget || '';
+        document.getElementById('budgetInput').value = budget;
+      }catch(e){
+        console.log('Could not load from storage'); expenses=[]; budget='';
+      }
+    }
+    function clearDailyData(){
+      try{
+        localStorage.removeItem(getStorageKey(selectedDate,'expenses'));
+        localStorage.removeItem(getStorageKey(selectedDate,'budget'));
+      }catch(e){console.log('Could not clear storage')}
+      expenses=[]; budget=''; document.getElementById('budgetInput').value='';
+    }
+    function getAllDatesWithData(){
+      const dates=[];
+      try{
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);
+          if(key && key.startsWith('dailyExpenses_') && key.endsWith('_expenses')){
+            const date=key.replace('dailyExpenses_','').replace('_expenses','');
+            if(!dates.includes(date)) dates.push(date);
+          }
+        }
+      }catch(e){console.log('Could not access storage')}
+      return dates.sort().reverse();
+    }
+
+    function changeDate(){
+      const newDate=document.getElementById('dateSelector').value;
+      if(newDate!==selectedDate){
+        selectedDate=newDate;
+        loadFromStorage();
+        updateExpenseView();
+        updateSummaryView();
+        updateDateInfo();
+      }
+    }
+
+    function exportData(){
+      const data={date:new Date().toDateString(),budget,expenses,totalSpent:expenses.reduce((s,e)=>s+e.amount,0)};
+      const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=`expenses-${new Date().toISOString().split('T')[0]}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportToCSV(){
+      const dateStr = selectedDate;
+      const totalSpent = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+      let csv = 'Date,Time,Description,Category,Amount,Running Total,Budget,Remaining Budget\\n';
+      let running = 0;
+      expenses.forEach(exp=>{
+        running += exp.amount;
+        const time = exp.timestamp.toLocaleTimeString('en-US',{hour12:false});
+        const remaining = budget ? (parseFloat(budget)-running).toFixed(2) : 'N/A';
+        csv += `${dateStr},"${time}","${exp.description}","${exp.category}",${exp.amount.toFixed(2)},${running.toFixed(2)},"${budget||'N/A'}","${remaining}"\\n`;
+      });
+      csv += '\\nSUMMARY\\n';
+      csv += `Total Expenses,${totalSpent.toFixed(2)}\\n`;
+      csv += `Budget,${budget || 'Not Set'}\\n`;
+      csv += `Remaining,${budget ? (parseFloat(budget)-totalSpent).toFixed(2) : 'N/A'}\\n`;
+      csv += `Number of Transactions,${expenses.length}\\n`;
+      csv += `Average per Transaction,${expenses.length ? (totalSpent/expenses.length).toFixed(2) : '0.00'}\\n`;
+      csv += '\\nCATEGORY BREAKDOWN\\nCategory,Amount,Percentage\\n';
+      const catTotals = expenses.reduce((acc,e)=>{acc[e.category]=(acc[e.category]||0)+e.amount;return acc;}, {});
+      Object.entries(catTotals).forEach(([cat,amt])=>{
+        const pct = totalSpent>0 ? ((amt/totalSpent)*100).toFixed(1) : '0.0';
+        csv += `"${cat}",${amt.toFixed(2)},${pct}%\\n`;
+      });
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}), url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=`daily-expenses-${dateStr}.csv`; a.click(); URL.revokeObjectURL(url);
+    }
+
+    function copyForSheets(){
+      const dateStr=selectedDate;
+      let out='Date\\tTime\\tDescription\\tCategory\\tAmount\\tRunning Total\\tBudget\\tRemaining\\n';
+      let running=0;
+      expenses.forEach(exp=>{
+        running+=exp.amount;
+        const time=exp.timestamp.toLocaleTimeString('en-US',{hour12:false});
+        const remaining=budget?(parseFloat(budget)-running).toFixed(2):'N/A';
+        out += `${dateStr}\\t${time}\\t${exp.description}\\t${exp.category}\\t${exp.amount.toFixed(2)}\\t${running.toFixed(2)}\\t${budget||'N/A'}\\t${remaining}\\n`;
+      });
+      navigator.clipboard.writeText(out).then(()=>{
+        const btn=event.target, original=btn.innerHTML;
+        btn.innerHTML='✅ Copied!'; btn.style.background='#10b981';
+        setTimeout(()=>{btn.innerHTML=original; btn.style.background='';},2000);
+      }).catch(()=>alert('Could not copy to clipboard. Please try the CSV export instead.'));
+    }
+
+    function setToday(){ selectedDate=new Date().toISOString().split('T')[0]; document.getElementById('dateSelector').value=selectedDate; changeDate(); }
+    function setYesterday(){ const y=new Date(); y.setDate(y.getDate()-1); selectedDate=y.toISOString().split('T')[0]; document.getElementById('dateSelector').value=selectedDate; changeDate(); }
+
+    function showDateHistory(){
+      const dates=getAllDatesWithData(); const list=document.getElementById('historyList');
+      if(dates.length===0){ list.innerHTML='<p style="color:#6b7280;text-align:center;padding:16px;">No expense history found</p>'; }
+      else{
+        list.innerHTML = dates.map(date=>{
+          const exps=JSON.parse(localStorage.getItem(getStorageKey(date,'expenses'))||'[]');
+          const bud=localStorage.getItem(getStorageKey(date,'budget'))||'Not Set';
+          const total=exps.reduce((s,e)=>s+e.amount,0);
+          const d=new Date(date+'T00:00:00').toLocaleDateString('en-US',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;cursor:pointer;background:${date===selectedDate?'#dbeafe':'white'};"
+                 onclick="selectHistoryDate('${date}')">
+              <div><div style="font-weight:500;">${d}</div><div style="font-size:14px;color:#6b7280;">${exps.length} transactions</div></div>
+              <div style="text-align:right;"><div style="font-weight:bold;">${total.toFixed(2)}</div><div style="font-size:14px;color:#6b7280;">Budget: ${bud!=='Not Set'?parseFloat(bud).toFixed(2):'N/A'}</div></div>
+            </div>`;
+        }).join('');
+      }
+      document.getElementById('dateHistoryModal').classList.remove('hidden');
+    }
+    function closeDateHistory(){ document.getElementById('dateHistoryModal').classList.add('hidden'); }
+    function selectHistoryDate(date){ selectedDate=date; document.getElementById('dateSelector').value=selectedDate; changeDate(); closeDateHistory(); }
+
+    function exportAllData(){
+      const dates=getAllDatesWithData();
+      let csv='Date,Time,Description,Category,Amount,Running Total,Daily Budget,Remaining Budget\\n';
+      dates.forEach(date=>{
+        const exps=JSON.parse(localStorage.getItem(getStorageKey(date,'expenses'))||'[]');
+        const bud=localStorage.getItem(getStorageKey(date,'budget'))||'';
+        let running=0;
+        exps.forEach(exp=>{
+          running+=exp.amount;
+          const time=new Date(exp.timestamp).toLocaleTimeString('en-US',{hour12:false});
+          const remaining=bud?(parseFloat(bud)-running).toFixed(2):'N/A';
+          csv += `${date},"${time}","${exp.description}","${exp.category}",${exp.amount.toFixed(2)},${running.toFixed(2)},"${bud||'N/A'}","${remaining}"\\n`;
+        });
+        if(exps.length>0) csv += '\\n';
+      });
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}), url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=`all-expenses-${new Date().toISOString().split('T')[0]}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function goToPreviousDay(){ const d=new Date(selectedDate+'T00:00:00'); d.setDate(d.getDate()-1); selectedDate=d.toISOString().split('T')[0]; document.getElementById('dateSelector').value=selectedDate; changeDate(); }
+    function goToNextDay(){ const d=new Date(selectedDate+'T00:00:00'); d.setDate(d.getDate()+1); selectedDate=d.toISOString().split('T')[0]; document.getElementById('dateSelector').value=selectedDate; changeDate(); }
+
+    function toggleCustomTime(){
+      const sec=document.getElementById('customTimeSection');
+      const chk=document.getElementById('customTimeCheck');
+      const input=document.getElementById('customTime');
+      if(chk.checked){ sec.classList.remove('hidden'); const now=new Date(); input.value=now.toTimeString().slice(0,5); }
+      else{ sec.classList.add('hidden'); }
+    }
+
+    // Init
+    document.addEventListener('DOMContentLoaded', function(){
+      document.getElementById('dateSelector').value=selectedDate;
+      document.getElementById('dateSelector').addEventListener('change', changeDate);
+      loadFromStorage(); updateDisplay(); updateExpenseView(); updateSummaryView(); updateDateInfo();
+    });
+
+    // Tabs
+    document.getElementById('calcTab').addEventListener('click',()=>switchView('calculator'));
+    document.getElementById('expenseTab').addEventListener('click',()=>switchView('expense'));
+    document.getElementById('summaryTab').addEventListener('click',()=>switchView('summary'));
+
+    function switchView(view){
+      currentView=view;
+      document.getElementById('calculatorView').classList.add('hidden');
+      document.getElementById('expenseView').classList.add('hidden');
+      document.getElementById('summaryView').classList.add('hidden');
+      document.querySelectorAll('#calcTab,#expenseTab,#summaryTab').forEach(t=>t.className='btn btn-secondary');
+
+      if(view==='calculator'){ document.getElementById('calculatorView').classList.remove('hidden'); document.getElementById('calcTab').className='btn btn-primary'; }
+      else if(view==='expense'){ document.getElementById('expenseView').classList.remove('hidden'); document.getElementById('expenseTab').className='btn btn-primary'; updateExpenseView(); }
+      else { document.getElementById('summaryView').classList.remove('hidden'); document.getElementById('summaryTab').className='btn btn-primary'; updateSummaryView(); }
+    }
+
+    // Calculator
+    function inputCalcNumber(n){ if(waitingForNewValue){calcDisplay=String(n); waitingForNewValue=false;} else {calcDisplay=calcDisplay==='0'?String(n):calcDisplay+n;} updateDisplay();}
+    function inputCalcDecimal(){ if(waitingForNewValue){calcDisplay='0.'; waitingForNewValue=false;} else if(!calcDisplay.includes('.')){calcDisplay+= '.';} updateDisplay();}
+    function clearCalc(){ calcDisplay='0'; previousValue=null; operation=null; waitingForNewValue=false; updateDisplay(); }
+    function performCalcOperation(next){
+      const inputVal=parseFloat(calcDisplay);
+      if(previousValue===null){ previousValue=inputVal; }
+      else if(operation){
+        const current=previousValue||0; let newVal;
+        switch(operation){
+          case '+': newVal=current+inputVal; break;
+          case '-': newVal=current-inputVal; break;
+          case '×': newVal=current*inputVal; break;
+          case '÷': newVal=current/inputVal; break;
+          case '%': newVal=(current*inputVal)/100; break;
+          case '=': newVal=inputVal; break;
+          default: newVal=inputVal;
+        }
+        calcDisplay=String(newVal); previousValue=newVal; updateDisplay();
+      }
+      waitingForNewValue=true; operation=next;
+    }
+    function calculateResult(){ performCalcOperation('='); operation=null; previousValue=null; waitingForNewValue=true; }
+    function updateDisplay(){ document.getElementById('calcDisplay').textContent=calcDisplay; }
+
+    // Expense
+    function addExpense(){
+      const desc=document.getElementById('expenseDesc').value.trim();
+      const amount=document.getElementById('expenseAmount').value;
+      const category=document.getElementById('expenseCategory').value;
+      const useCustom=document.getElementById('customTimeCheck').checked;
+      const customTime=document.getElementById('customTime').value;
+
+      if(desc && amount){
+        let timestamp;
+        if(useCustom && customTime){ timestamp=new Date(selectedDate+'T'+customTime+':00'); }
+        else {
+          const now=new Date();
+          if(selectedDate===new Date().toISOString().split('T')[0]){ timestamp=now; }
+          else { const timeStr=now.toTimeString().slice(0,8); timestamp=new Date(selectedDate+'T'+timeStr); }
+        }
+        expenses.push({id:Date.now(), description:desc, amount:parseFloat(amount), category, timestamp});
+        document.getElementById('expenseDesc').value=''; document.getElementById('expenseAmount').value=''; document.getElementById('expenseCategory').value='Food';
+        document.getElementById('customTimeCheck').checked=false; document.getElementById('customTimeSection').classList.add('hidden');
+        saveToStorage(); updateExpenseView();
+      }
+    }
+
+    function updateDateInfo(){
+      const d=new Date(selectedDate+'T00:00:00');
+      const today=new Date().toISOString().split('T')[0];
+      const isToday=selectedDate===today;
+      const formatted=d.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+      document.getElementById('dateInfo').innerHTML = isToday ? `📅 Today - ${formatted}` : `📅 ${formatted}`;
+      document.getElementById('addExpenseDate').textContent=formatted;
+      document.getElementById('addButtonDate').textContent = isToday ? 'Today' : d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    }
+
+    function removeExpense(id){ expenses=expenses.filter(e=>e.id!==id); saveToStorage(); updateExpenseView(); }
+
+    function updateExpenseView(){
+      budget = document.getElementById('budgetInput').value; saveToStorage();
+      const total = expenses.reduce((s,e)=>s+e.amount,0);
+      const prog = document.getElementById('budgetProgress');
+
+      if(budget){
+        prog.classList.remove('hidden');
+        const b=parseFloat(budget);
+        const pct=Math.min((total/b)*100,100);
+        const remaining=b-total;
+        document.getElementById('budgetText').textContent = `$${total.toFixed(2)} / $${b.toFixed(2)}`;
+        const fill=document.getElementById('progressFill'); fill.style.width=pct+'%';
+        if(pct<=50) fill.style.background='#10b981'; else if(pct<=80) fill.style.background='#f59e0b'; else fill.style.background='#ef4444';
+        document.getElementById('remainingText').innerHTML = remaining>=0 ? `<span style="color:#10b981;">Remaining: $${remaining.toFixed(2)}</span>` : `<span style="color:#ef4444;">Over budget: $${Math.abs(remaining).toFixed(2)}</span>`;
+      }else{
+        prog.classList.add('hidden');
+      }
+
+      const list=document.getElementById('expenseList');
+      if(expenses.length===0){
+        list.innerHTML='<p style="color:#6b7280;text-align:center;padding:32px 0;">No expenses added yet</p>';
+      }else{
+        list.innerHTML = expenses.map(exp=>`
+          <div class="expense-item" style="margin-bottom:12px;">
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">
+                <span style="font-weight:500;">${exp.description}</span>
+                <span class="category-tag">${exp.category}</span>
+              </div>
+              <div style="font-size:14px;color:#6b7280;">${exp.timestamp.toLocaleTimeString()}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="font-weight:bold;font-size:18px;">$${exp.amount.toFixed(2)}</span>
+              <button onclick="removeExpense(${exp.id})" style="color:#ef4444;background:none;border:none;cursor:pointer;padding:4px;">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function updateSummaryView(){
+      const total=expenses.reduce((s,e)=>s+e.amount,0);
+      const byCat=expenses.reduce((a,e)=>{a[e.category]=(a[e.category]||0)+e.amount;return a;},{});
+      document.getElementById('totalSpent').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('transactionCount').textContent = expenses.length;
+      document.getElementById('averageSpent').textContent = expenses.length ? `$${(total/expenses.length).toFixed(2)}` : '$0.00';
+
+      const wrap=document.getElementById('categoryBreakdown');
+      if(Object.keys(byCat).length===0){
+        wrap.innerHTML='<p style="color:#6b7280;text-align:center;">No expenses to show</p>';
+      }else{
+        wrap.innerHTML = Object.entries(byCat).map(([cat,amt])=>`
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <span style="font-weight:500;">${cat}</span>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:128px;background:#e5e7eb;border-radius:16px;height:8px;">
+                <div style="background:#3b82f6;height:8px;border-radius:16px;width:${(amt/total)*100}%;"></div>
+              </div>
+              <span style="font-weight:600;min-width:80px;text-align:right;">$${amt.toFixed(2)}</span>
+              <span style="font-size:14px;color:#6b7280;min-width:48px;text-align:right;">${((amt/total)*100).toFixed(1)}%</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // Inputs
+    document.getElementById('budgetInput').addEventListener('input', updateExpenseView);
+    document.getElementById('expenseAmount').addEventListener('keypress', e => { if(e.key==='Enter'){ addExpense(); } });
+  </script>
+</body>
+</html>
